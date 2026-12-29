@@ -1,0 +1,29 @@
+name: Telegram alerts
+on:
+  schedule:
+    - cron: "2,12,22,32,42,52 * * * 1-5"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: telegram
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-
+      - run: node bot/bot.js
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - uses: actions/cache/save@v4
+        if: hashFiles('state/state.json') != ''
+        with:
+          path: state
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
