@@ -2,8 +2,8 @@
 const fs = require("fs"), path = require("path");
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const { run, MODES, isOpen, HALF } = new Function(html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1] + ";return{run,MODES,isOpen,HALF}")();
-const TPS = [20, 30, 40, 50]; // $ from entry; TP4 is the app's target
-const M = MODES.D, HOUR = 36e5, DAY = 864e5;
+const M = MODES.D, TPS = M.tps, // $ from entry; TP4 is the app's target
+  HOUR = 36e5, DAY = 864e5;
 const API = "https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=30m&limit=1000";
 const f = x => x.toFixed(2), side = s => s > 0 ? "شراء" : "بيع";
 const usd = x => (x < 0 ? "-" : "+") + Math.abs(x).toFixed(0) + "$";
