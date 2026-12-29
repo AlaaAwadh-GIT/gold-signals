@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="إشارات الذهب"><meta name="theme-color" content="#00703f"><meta name="robots" content="noindex">
+<title>إشارات الذهب</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#f2f4f7);--mute:light-dark(#5b6470,#a3adba);--line:light-dark(#dfe3e8,#2b323c);--soft:light-dark(#f3f5f7,#181d25);--up:light-dark(#007a45,#2fc27d);--dn:light-dark(#d3201a,#ff6a61);--blue:light-dark(#0a4fd8,#7fa8ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic","Segoe UI",Tahoma,"Noto Sans Arabic",system-ui,sans-serif}
+main,header>div{max-width:1040px;margin:auto;padding:16px}
+header>div{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0}h2{font-size:19px;margin:36px 0 10px}p{margin:6px 0;max-width:70ch}
+b.n,.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+#price{font-size:26px;font-weight:800}small,.m{color:var(--mute);font-size:14px}
+#sig{padding:22px;border-radius:14px;color:#fff;background:#3c4654}
+#sig.buy{background:#00703f}#sig.sell{background:#bd1c17}
+#sig h2{margin:0;font-size:34px;line-height:1.2}#sig p{margin:8px 0 0}
+.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.lv b{display:block;font-size:clamp(18px,5vw,27px);line-height:1.3}.lv span{font-size:14px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 14px}
+button{font:inherit;color:inherit;min-height:44px;border:2px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 14px;cursor:pointer;text-align:start}
+button[aria-pressed=true]{border-color:var(--blue);background:var(--soft)}button b{display:block}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+canvas{width:100%;height:340px;display:block;margin-top:16px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
+label{display:block;font-size:14px}input{font:inherit;width:100%;min-height:44px;padding:6px 12px;border:1px solid var(--mute);border-radius:10px;background:var(--bg);color:inherit;direction:ltr;text-align:right}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 4px;border-bottom:1px solid var(--line);text-align:start;font-size:15px}
+.g{color:var(--up)}.r{color:var(--dn)}#err{display:none;background:var(--soft);border-radius:10px;padding:14px;margin-bottom:14px}
+ul{padding-inline-start:20px;margin:6px 0}
+</style></head><body>
+<header><div><h1>إشارات الذهب</h1><div><span id="price" class="n">…</span> <small id="upd">جارٍ الاتصال بالسوق</small></div></div></header>
+<main>
+<div id="err" role="alert"></div>
+<div class="modes">
+<button id="mD"><b>الأفضل</b><small>59% في اختبار آخر سنتين، الربح أكبر من الخسارة</small></button>
+<button id="mA"><b>نجاح أعلى</b><small>78% في اختبار آخر سنة، خسارة كبيرة عند الخطأ</small></button>
+<button id="mB"><b>خسارة أصغر</b><small>37% في اختبار آخر سنة، ربح كبير عند النجاح</small></button>
+<button id="mC"><b>متوازن</b><small>56% في اختبار آخر سنة، الربح يساوي الخسارة</small></button></div>
+<section id="sig" aria-live="polite"><h2 id="st">جارٍ التحميل</h2><p id="sd"></p><div class="lv" id="lv"></div></section>
+<canvas id="ch" role="img" aria-label="شموع الذهب مع المتوسطات ومستويات الدخول"></canvas>
+<small>الأزرق: متوسط 50 · الرمادي: متوسط 200 · الخطوط المتقطعة: أعلى وأدنى سعر لآخر 20 شمعة</small>
+<h2>إعداداتك</h2>
+<div class="set"><label for="lot">حجم اللوت<input id="lot" type="number" inputmode="decimal" min="0.01" step="0.01" value="0.1"></label>
+<label for="brk">سعر الذهب عند وسيطك الآن (اختياري)<input id="brk" type="number" inputmode="decimal" step="0.01" placeholder="لمطابقة المستويات"></label>
+<button id="snd" aria-pressed="false">تشغيل تنبيه الصوت</button></div>
+<p class="m" id="off"></p>
+<h2>قراءة آخر شمعة</h2><ul id="read"></ul><p class="m">للمعلومة فقط. لم تحسن هذه العلامات النتائج في الاختبار، وهي آثار محتملة للاعبين الكبار وليست أوامرهم الفعلية.</p>
+<h2>آخر الصفقات حسب القواعد</h2><p class="m" id="sum"></p>
+<table><thead><tr><th>الدخول</th><th>النوع</th><th>السعر</th><th>النتيجة</th></tr></thead><tbody id="tr"></tbody></table>
+<h2>نتائج الاختبار بهذا اللوت</h2><ul id="bt"></ul>
+<p class="m">نتائج الماضي لا تضمن المستقبل. الأسعار من Binance وقد تختلف عن وسيطك. التطبيق لا ينفذ صفقات، والتنبيه يعمل ما دامت الصفحة مفتوحة.</p>
+</main>
+<script id="engine">
+const H=36e5,HALF=18e5,COST=.4,SWAP=.5;
+const MODES={D:{tf:H,tp:50,sl:40,big:1,span:"آخر سنتين",win:58.8,net:27240,dd:1616,half:4650,n:228,streak:5},A:{tf:HALF,tp:25,sl:80,win:78.2,net:14445,dd:4414,half:-1192,n:339,streak:4},B:{tf:H,tp:50,sl:20,win:36.7,net:8677,dd:2315,half:2934,n:196,streak:11},C:{tf:H,tp:40,sl:40,win:56.1,net:8690,dd:3272,half:477,n:196,streak:8}};
+const isOpen=t=>{const d=new Date(t),w=d.getUTCDay(),h=d.getUTCHours();return!(w==6||(w==5&&h>=21)||(w==0&&h<23))};
+function resample(b,tf){const o=[];for(const x of b){const t=Math.floor(x.t/tf)*tf,l=o[o.length-1];if(l&&l.t==t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v;l.b+=x.b}else o.push({...x,t})}return o}
+function ema(a,n){const k=1-2/(n+1);let s=0,w=0;return a.map(x=>{s=s*k+x;w=w*k+1;return s/w})}
+// adds e50, e200, hh, ll and signal s to each bar; uses only that bar and earlier ones
+function study(d){const c=d.map(x=>x.c),a=ema(c,50),b=ema(c,200);
+ d.forEach((x,i)=>{x.e50=a[i];x.e200=b[i];if(i<20){x.s=0;return}
+  x.hh=-1/0;x.ll=1/0;for(let j=i-20;j<i;j++){x.hh=Math.max(x.hh,d[j].h);x.ll=Math.min(x.ll,d[j].l)}
+  x.s=x.c>x.hh&&x.e50>x.e200?1:x.c<x.ll&&x.e50<x.e200?-1:0});return d}
+// raw: 30m bars, last one still forming. One position at a time; flat before the weekend.
+function run(raw,m,from=0){const b=raw.filter(x=>isOpen(x.t)),d=study(resample(b,m.tf)),last=b.length-1,ix=new Map(b.map((x,i)=>[x.t,i]));
+ if(m.big){const g=study(resample(b,4*H));let i=-1;for(const x of d){while(i+1<g.length&&g[i+1].t+4*H<=x.t+m.tf)i++;x.g=i<0?0:Math.sign(g[i].e50-g[i].e200);if(x.s!=x.g)x.s=0}}
+ const out=[];let open=null,free=0,j0=0;
+ for(const x of d){if(!x.s)continue;const te=x.t+m.tf;while(j0<=last&&b[j0].t<te)j0++;const i=j0;if(i>last)break;if(i<free||b[i].t<from)continue;
+  const D=new Date(b[i].t),w=D.getUTCDay();if((w==5&&D.getUTCHours()>=16)||w==0)continue;
+  const s=x.s,e=b[i].o,T=e+s*m.tp,S=e-s*m.sl;let j=i,px=null,why;
+  for(;j<=last;j++){const q=b[j],z=new Date(q.t);
+   if(s>0?q.l<=S:q.h>=S){px=s>0?Math.min(S,q.o):Math.max(S,q.o);why="SL";break}
+   if(s>0?q.h>=T:q.l<=T){px=T;why="TP";break}
+   if(j<last&&z.getUTCDay()==5&&z.getUTCHours()==20&&z.getUTCMinutes()==30){px=q.c;why="time";break}}
+  const tr={t:b[i].t,s,e,T,S};if(px==null){open=tr;break}
+  const nights=Math.floor(b[j].t/864e5)-Math.floor(b[i].t/864e5);
+  out.push({...tr,x:px,xt:b[j].t,why,p:s*(px-e)-COST-(s>0?SWAP*nights:0)});free=j+1}
+ return{d,trades:out,open}}
+function reading(d){const i=d.length-2,x=d[i],p=d[i-1],r=x.h-x.l||1e-9,bd=Math.abs(x.c-x.o),o=[];
+ let tr=0,v=0;for(let j=i-13;j<=i;j++)tr+=d[j].h-d[j].l;for(let j=i-50;j<i;j++)v+=d[j].v;tr/=14;v/=50;
+ const big=r>.8*tr,lw=Math.min(x.o,x.c)-x.l,uw=x.h-Math.max(x.o,x.c),f=x.v?2*x.b/x.v-1:0;
+ o.push(x.e50>x.e200?"الاتجاه العام صاعد":"الاتجاه العام هابط");
+ if(big&&x.c>x.o&&p.c<p.o&&x.c>=p.o&&x.o<=p.c)o.push("شمعة ابتلاع شرائية");else if(big&&x.c<x.o&&p.c>p.o&&x.c<=p.o&&x.o>=p.c)o.push("شمعة ابتلاع بيعية");
+ else if(big&&lw>.6*r&&bd<.3*r)o.push("بن بار صاعد: رفض للأسعار المنخفضة");else if(big&&uw>.6*r&&bd<.3*r)o.push("بن بار هابط: رفض للأسعار المرتفعة");else o.push("لا يوجد نموذج شموع واضح");
+ if(x.l<x.ll&&x.c>x.ll)o.push("سحب سيولة من تحت القاع ثم عودة");if(x.h>x.hh&&x.c<x.hh)o.push("سحب سيولة من فوق القمة ثم عودة");
+ o.push("الحجم "+(x.v/v).toFixed(1)+" من المعتاد"+(x.v>2*v?" (نشاط غير طبيعي)":""));
+ o.push(f>.1?"ضغط شراء واضح":f<-.1?"ضغط بيع واضح":"الشراء والبيع متوازنان");return o}
+</script>
+<script>{
+const $=i=>document.getElementById(i),fx=x=>x.toFixed(2),usd=x=>(x<0?"-":"")+Math.abs(Math.round(x)).toLocaleString("en-US")+"$",n=x=>`<b class="n">${x}</b>`;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("gold_"+k))??d}catch{return d}},set(k,v){try{localStorage.setItem("gold_"+k,JSON.stringify(v))}catch{}}};
+const SRC=[{u:"https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT",name:"عقد الذهب XAUUSDT"},{u:"https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT",name:"رمز الذهب PAXG"}];
+let mode=store.get("mode2","D"),off=store.get("off",0),src=null,raw=[],res=null,seen=null,actx=null,snd=false,busy=false,okAt=0;
+if(!MODES[mode])mode="D";$("lot").value=store.get("lot",.1);
+const marks=()=>{for(const q in MODES)$("m"+q).setAttribute("aria-pressed",mode==q)};
+const lot=()=>{const v=+$("lot").value;return v>0?v:.1};
+async function get(s,q,lim=1000){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+ try{const r=await fetch(s.u+"&interval=30m&limit="+lim+q,{signal:c.signal});if(!r.ok)throw Error("HTTP "+r.status);
+ return(await r.json()).map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],b:+k[9]}))}finally{clearTimeout(t)}}
+async function full(){let e;for(const s of SRC)try{let a=await get(s,"");const z=a[0].t;a=(await Promise.all([...Array(11).keys()].reverse().map(i=>get(s,"&endTime="+(z-1-i*1000*HALF))))).flat().concat(a);a=[...new Map(a.map(x=>[x.t,x])).values()].sort((x,y)=>x.t-y.t);raw=a;src=s;return}catch(x){e=x}throw e}
+async function tick(){if(busy)return;busy=true;
+ try{if(!src)await full();else{const a=await get(src,"",200);if(a[0].t>raw[raw.length-1].t)await full();else raw=raw.filter(x=>x.t<a[0].t).concat(a)}
+  okAt=Date.now();$("err").style.display="none";draw()}
+ catch(x){$("err").style.display="block";$("err").textContent="تعذر جلب السعر المباشر. تأكد من الإنترنت، وقد يكون Binance محجوبًا على شبكتك. سأعيد المحاولة تلقائيًا، ولا تعتمد على الإشارة المعروضة حتى يعود الاتصال.";
+  if(!okAt)$("st").textContent="لا يوجد اتصال"}
+ busy=false}
+// Positions always end on Friday, so replaying from a Monday always gives the same trades.
+function monday(t){const d=new Date(t);d.setUTCHours(0,0,0,0);while(d.getUTCDay()!=1)d.setUTCDate(d.getUTCDate()+1);return+d}
+const when=t=>new Date(t).toLocaleString("ar-u-nu-latn-ca-gregory",{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",minute:"2-digit"});
+function draw(){const m=MODES[mode],now=raw[raw.length-1],k=lot()*100;
+ marks();
+ res=run(raw,m,monday(raw[raw.length-1].t-63*864e5));const{d,trades,open}=res,x=d[d.length-1];
+ $("price").textContent=fx(now.c+off);$("upd").textContent=src.name+" · "+new Date(okAt).toLocaleTimeString("ar-u-nu-latn");
+ const S=$("sig");let L="";S.className="";
+ const lv=(a,b,c)=>`<div><span>${a}</span><b class="n">${b}</b><span>${c}</span></div>`;
+ if(!isOpen(now.t)){$("st").textContent="السوق مغلق";$("sd").textContent="لا تدخل صفقات في نهاية الأسبوع. تعود الإشارات يوم الاثنين."}
+ else if(open){const fresh=now.t-open.t<HALF&&Math.abs(now.c-open.e)<=3,g=open.s*(now.c-open.e)*k,D=new Date(now.t),end=D.getUTCDay()==5&&D.getUTCHours()>=20;
+  S.className=open.s>0?"buy":"sell";const w=open.s>0?"شراء":"بيع";
+  $("st").textContent=end?"أغلق الصفقة الآن":fresh?"ادخل "+w+" الآن":"صفقة "+w+" مفتوحة";
+  $("sd").innerHTML=(end?"السوق يقترب من إغلاق الأسبوع.":fresh?"إشارة جديدة. ضع الهدف والوقف مع الأمر مباشرة.":"بدأت "+when(open.t)+". إن لم تكن داخلها فانتظر الإشارة التالية.")+" النتيجة الحالية: "+n(usd(g));
+  L=lv("الدخول",fx(open.e+off),"سعر التنفيذ")+lv("الهدف",fx(open.T+off),"ربح "+usd(m.tp*k))+lv("الوقف",fx(open.S+off),"خسارة "+usd(m.sl*k))}
+ else{const up=x.e50>x.e200;$("st").textContent="انتظر، لا توجد صفقة";
+  let hh=-1/0,ll=1/0;for(const q of d.slice(-21,-1)){hh=Math.max(hh,q.h);ll=Math.min(ll,q.l)}const lvl=up?hh:ll;
+  const late=new Date(now.t).getUTCDay()==5&&new Date(now.t).getUTCHours()>=15;
+  $("sd").innerHTML=late?"لا دخول جديد مساء الجمعة.":m.big&&x.g!=(up?1:-1)?"اتجاه الساعة يخالف اتجاه 4 ساعات. لا دخول حتى يتفقا.":`ستظهر إشارة ${up?"شراء":"بيع"} إذا أغلقت شمعة ${m.tf==H?"الساعة":"30 دقيقة"} ${up?"فوق":"تحت"} ${n(fx(lvl+off))}. المسافة الآن ${n(fx(Math.abs(lvl-now.c))+"$")}.`}
+ $("lv").innerHTML=L;$("lv").hidden=!L;$("lv").style.display=L?"":"none";
+ const id=mode+(open?open.t:0);if(seen&&seen[0]==mode&&seen!=id){beep();document.title=open?"● إشارة جديدة":"● أغلقت الصفقة"}seen=id;
+ $("read").innerHTML=reading(d).map(t=>`<li>${t}</li>`).join("");
+ const t=trades.slice().reverse(),sum=trades.reduce((a,q)=>a+q.p*k,0),wn=trades.filter(q=>q.p>0).length;
+ $("sum").innerHTML=t.length?`منذ ${when(trades[0].t)}: ${n(t.length)} صفقة، ربح منها ${n(wn)}، والصافي ${n(usd(sum))} بعد التكلفة التقديرية.`:"لا توجد صفقات مكتملة في هذه الفترة.";
+ $("tr").innerHTML=t.slice(0,12).map(q=>`<tr><td>${when(q.t)}</td><td>${q.s>0?"شراء":"بيع"}</td><td class="n">${fx(q.e+off)}</td><td class="${q.p>0?"g":"r"}"><span class="n">${usd(q.p*k)}</span></td></tr>`).join("");
+ const z=k/10;$("bt").innerHTML=[`${m.span||"آخر سنة"}: ${n(m.n)} صفقة، نجح ${n(m.win+"%")} منها`,`صافي الربح ${n(usd(m.net*z))}، وأكبر تراجع ${n(usd(m.dd*z))}`,`يوليو إلى ديسمبر 2026 فقط: ${n(usd(m.half*z))}`,`أطول خسائر متتالية: ${n(m.streak)}`].map(t=>`<li>${t}</li>`).join("");
+ $("off").textContent=off?"تم تعديل كل المستويات بفارق "+fx(off)+"$ لتطابق وسيطك. أعد إدخال السعر يوميًا.":"";
+ chart(d,open)}
+function chart(all,op){const c=$("ch"),w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1;c.width=w*r;c.height=h*r;const g=c.getContext("2d");g.scale(r,r);
+ const cs=getComputedStyle(document.body),pr=v=>{const e=$("upd"),o=e.style.color;e.style.color=`var(${v})`;const s=getComputedStyle(e).color;e.style.color=o;return s};
+ const up=pr("--up"),dn=pr("--dn"),mu=pr("--mute"),bl=pr("--blue"),li=pr("--line");
+ const d=all.slice(-Math.min(120,Math.floor(w/6))),P=62,W=w-P,st=W/d.length;let hi=Math.max(...d.map(x=>x.h)),lo=Math.min(...d.map(x=>x.l));
+ if(op){hi=Math.max(hi,op.T,op.S);lo=Math.min(lo,op.T,op.S)}const pad=(hi-lo)*.05;hi+=pad;lo-=pad;const y=v=>(hi-v)/(hi-lo)*h;
+ g.font="12px system-ui";g.textBaseline="middle";g.direction="ltr";g.textAlign="left";
+ for(let i=1;i<6;i++){const v=lo+(hi-lo)*i/6;g.strokeStyle=li;g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.fillStyle=mu;g.fillText((v+off).toFixed(1),W+6,y(v))}
+ d.forEach((x,i)=>{const X=i*st+st/2;g.strokeStyle=g.fillStyle=x.c>=x.o?up:dn;g.beginPath();g.moveTo(X,y(x.h));g.lineTo(X,y(x.l));g.stroke();g.fillRect(X-st*.35,y(Math.max(x.o,x.c)),st*.7,Math.max(1,Math.abs(y(x.o)-y(x.c))))});
+ const ln=(f,col,dash)=>{g.strokeStyle=col;g.setLineDash(dash||[]);g.lineWidth=1.5;g.beginPath();d.forEach((x,i)=>{const X=i*st+st/2;i?g.lineTo(X,y(f(x))):g.moveTo(X,y(f(x)))});g.stroke();g.setLineDash([]);g.lineWidth=1};
+ g.save();g.beginPath();g.rect(0,0,W,h);g.clip();ln(x=>x.e50,bl);ln(x=>x.e200,mu);ln(x=>x.hh,mu,[2,4]);ln(x=>x.ll,mu,[2,4]);g.restore();
+ if(op)for(const[v,col]of[[op.e,bl],[op.T,up],[op.S,dn]]){g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.fillStyle=col;g.fillRect(W,y(v)-10,P,20);g.fillStyle=cs.backgroundColor;g.fillText((v+off).toFixed(1),W+6,y(v))}}
+function beep(){if(!snd||!actx)return;for(let i=0;i<4;i++){const o=actx.createOscillator(),v=actx.createGain();o.frequency.value=880;v.gain.value=.25;o.connect(v).connect(actx.destination);o.start(actx.currentTime+i*.35);o.stop(actx.currentTime+i*.35+.2)}navigator.vibrate?.([200,100,200])}
+let wl=null;const awake=async()=>{try{if(snd&&!document.hidden)wl=await navigator.wakeLock?.request('screen');else{await wl?.release();wl=null}}catch{}};
+document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden){actx?.resume();tick()}});
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+const pick=v=>{mode=v;store.set("mode2",v);if(raw.length)draw()};
+for(const q in MODES)$("m"+q).onclick=()=>pick(q);
+$("lot").oninput=()=>{store.set("lot",lot());if(raw.length)draw()};
+$("brk").onchange=()=>{const v=+$("brk").value;off=v>0&&raw.length?v-raw[raw.length-1].c:0;if(Math.abs(off)>100){off=0;$("brk").value=""}store.set("off",off);if(raw.length)draw()};
+$("snd").onclick=()=>{snd=!snd;if(snd){actx??=new(window.AudioContext||window.webkitAudioContext)();actx.resume();beep()}awake();$("snd").textContent=snd?"تنبيه الصوت يعمل والشاشة لن تنطفئ":"تشغيل تنبيه الصوت";$("snd").setAttribute("aria-pressed",snd)};
+addEventListener("focus",()=>document.title="إشارات الذهب");addEventListener("resize",()=>raw.length&&chart(res.d,res.open));
+marks();
+tick();setInterval(tick,15000);
+}</script></body></html>
