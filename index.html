@@ -53,7 +53,7 @@ ul{padding-inline-start:20px;margin:6px 0}
 </main>
 <script id="engine">
 const H=36e5,HALF=18e5,COST=.4,SWAP=.5;
-const MODES={E:{tf:H,tp:80,sl:50,big:1,tps:[15,40,60,80],span:"آخر سنتين",win:64.4,net:20417,dd:1547,half:2756,n:163,streak:4},D:{tf:H,tp:50,sl:40,big:1,span:"آخر سنتين",win:58.8,net:27240,dd:1616,half:4650,n:228,streak:5},A:{tf:HALF,tp:25,sl:80,win:78.2,net:14445,dd:4414,half:-1192,n:339,streak:4},B:{tf:H,tp:50,sl:20,win:36.7,net:8677,dd:2315,half:2934,n:196,streak:11},C:{tf:H,tp:40,sl:40,win:56.1,net:8690,dd:3272,half:477,n:196,streak:8}};
+const MODES={E:{tf:H,tp:80,sl:50,big:1,tps:[15,40,60,80],trail:[null,0,40],span:"آخر سنتين",win:69.4,net:20725,dd:1547,half:3186,n:173,streak:5},D:{tf:H,tp:50,sl:40,big:1,span:"آخر سنتين",win:58.8,net:27240,dd:1616,half:4650,n:228,streak:5},A:{tf:HALF,tp:25,sl:80,win:78.2,net:14445,dd:4414,half:-1192,n:339,streak:4},B:{tf:H,tp:50,sl:20,win:36.7,net:8677,dd:2315,half:2934,n:196,streak:11},C:{tf:H,tp:40,sl:40,win:56.1,net:8690,dd:3272,half:477,n:196,streak:8}};
 const isOpen=t=>{const d=new Date(t),w=d.getUTCDay(),h=d.getUTCHours();return!(w==6||(w==5&&h>=21)||(w==0&&h<23))};
 function resample(b,tf){const o=[];for(const x of b){const t=Math.floor(x.t/tf)*tf,l=o[o.length-1];if(l&&l.t==t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c;l.v+=x.v;l.b+=x.b}else o.push({...x,t})}return o}
 function ema(a,n){const k=1-2/(n+1);let s=0,w=0;return a.map(x=>{s=s*k+x;w=w*k+1;return s/w})}
@@ -68,13 +68,14 @@ function run(raw,m,from=0){const b=raw.filter(x=>isOpen(x.t)),d=study(resample(b
  const out=[];let open=null,free=0,j0=0;
  for(const x of d){if(!x.s)continue;const te=x.t+m.tf;while(j0<=last&&b[j0].t<te)j0++;const i=j0;if(i>last)break;if(i<free||b[i].t<from)continue;
   const D=new Date(b[i].t),w=D.getUTCDay();if((w==5&&D.getUTCHours()>=16)||w==0)continue;
-  const s=x.s,e=b[i].o,T=e+s*m.tp,S=e-s*m.sl;let j=i,px=null,why,n=0;const Q=m.tps||[m.tp];
+  const s=x.s,e=b[i].o,T=e+s*m.tp,S=e-s*m.sl;let X=S,j=i,px=null,why,n=0;const Q=m.tps||[m.tp];
   for(;j<=last;j++){const q=b[j],z=new Date(q.t);
-   if(s>0?q.l<=S:q.h>=S){px=s>0?Math.min(S,q.o):Math.max(S,q.o);why="SL";break}
+   if(s>0?q.l<=X:q.h>=X){px=s>0?Math.min(X,q.o):Math.max(X,q.o);why="SL";break}
    while(n<Q.length&&(s>0?q.h>=e+Q[n]:q.l<=e-Q[n]))n++;
    if(n==Q.length){px=T;why="TP";break}
+   const v=m.trail?.[n-1];if(v!=null)X=s>0?Math.max(X,e+v):Math.min(X,e-v);  // new stop applies from the next bar
    if(j<last&&z.getUTCDay()==5&&z.getUTCHours()==20&&z.getUTCMinutes()==30){px=q.c;why="time";break}}
-  const got=v=>Q.reduce((a,x,i)=>a+(i<n?x:s*(v-e)),0)/Q.length,tr={t:b[i].t,s,e,T,S,n,got};if(px==null){open=tr;break}
+  const got=v=>Q.reduce((a,x,i)=>a+(i<n?x:s*(v-e)),0)/Q.length,tr={t:b[i].t,s,e,T,S,X,n,got};if(px==null){open=tr;break}
   const nights=Math.floor(b[j].t/864e5)-Math.floor(b[i].t/864e5);
   out.push({...tr,x:px,xt:b[j].t,why,p:got(px)-COST-(s>0?SWAP*nights:0)});free=j+1}
  return{d,trades:out,open}}
@@ -120,7 +121,7 @@ function draw(){const m=MODES[mode],now=raw[raw.length-1],k=lot()*100;
   S.className=open.s>0?"buy":"sell";const w=open.s>0?"شراء":"بيع";
   $("st").textContent=end?"أغلق الصفقة الآن":fresh?"ادخل "+w+" الآن":"صفقة "+w+" مفتوحة";
   $("sd").innerHTML=(end?"السوق يقترب من إغلاق الأسبوع.":fresh?"إشارة جديدة. ضع الهدف والوقف مع الأمر مباشرة.":"بدأت "+when(open.t)+". إن لم تكن داخلها فانتظر الإشارة التالية.")+" النتيجة الحالية: "+n(usd(g));
-  L=m.tps?lv("الدخول",fx(open.e+off),"سعر التنفيذ")+lv("SL",fx(open.S+off),"خسارة "+usd(m.sl*k))+m.tps.map((v,i)=>lv("TP"+(i+1)+(open.n>i?" ✓ تحقق":""),fx(open.e+open.s*v+off),"اسحب ربع اللوت: "+usd(v*k/4))).join("")+`<p class="note">${lot()<.04?"لوت أقل من 0.04 لا ينقسم إلى أربعة أجزاء. ":""}خسارة SL محسوبة إذا لم يتحقق أي هدف.</p>`:lv("الدخول",fx(open.e+off),"سعر التنفيذ")+lv("الهدف",fx(open.T+off),"ربح "+usd(m.tp*k))+lv("الوقف",fx(open.S+off),"خسارة "+usd(m.sl*k))}
+  L=m.tps?lv("الدخول",fx(open.e+off),"سعر التنفيذ")+(open.X==open.S?lv("SL",fx(open.S+off),"خسارة "+usd(m.sl*k)):lv("SL انقله إلى",fx(open.X+off),"مؤمّن 🔒"))+m.tps.map((v,i)=>lv("TP"+(i+1)+(open.n>i?" ✓ تحقق":""),fx(open.e+open.s*v+off),"اسحب ربع اللوت: "+usd(v*k/4))).join("")+`<p class="note">${lot()<.04?"لوت أقل من 0.04 لا ينقسم إلى أربعة أجزاء. ":""}بعد TP1 اترك SL. بعد TP2 انقله إلى سعر الدخول. بعد TP3 انقله إلى TP2.</p>`:lv("الدخول",fx(open.e+off),"سعر التنفيذ")+lv("الهدف",fx(open.T+off),"ربح "+usd(m.tp*k))+lv("الوقف",fx(open.S+off),"خسارة "+usd(m.sl*k))}
  else{const up=x.e50>x.e200;$("st").textContent="انتظر، لا توجد صفقة";
   let hh=-1/0,ll=1/0;for(const q of d.slice(-21,-1)){hh=Math.max(hh,q.h);ll=Math.min(ll,q.l)}const lvl=up?hh:ll;
   const late=new Date(now.t).getUTCDay()==5&&new Date(now.t).getUTCHours()>=15;
@@ -144,7 +145,7 @@ function chart(all,op){const c=$("ch"),w=c.clientWidth,h=c.clientHeight,r=device
  d.forEach((x,i)=>{const X=i*st+st/2;g.strokeStyle=g.fillStyle=x.c>=x.o?up:dn;g.beginPath();g.moveTo(X,y(x.h));g.lineTo(X,y(x.l));g.stroke();g.fillRect(X-st*.35,y(Math.max(x.o,x.c)),st*.7,Math.max(1,Math.abs(y(x.o)-y(x.c))))});
  const ln=(f,col,dash)=>{g.strokeStyle=col;g.setLineDash(dash||[]);g.lineWidth=1.5;g.beginPath();d.forEach((x,i)=>{const X=i*st+st/2;i?g.lineTo(X,y(f(x))):g.moveTo(X,y(f(x)))});g.stroke();g.setLineDash([]);g.lineWidth=1};
  g.save();g.beginPath();g.rect(0,0,W,h);g.clip();ln(x=>x.e50,bl);ln(x=>x.e200,mu);ln(x=>x.hh,mu,[2,4]);ln(x=>x.ll,mu,[2,4]);g.restore();
- if(op)for(const[v,col]of[[op.e,bl],...(MODES[mode].tps||[MODES[mode].tp]).map(q=>[op.e+op.s*q,up]),[op.S,dn]]){g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.fillStyle=col;g.fillRect(W,y(v)-10,P,20);g.fillStyle=cs.backgroundColor;g.fillText((v+off).toFixed(1),W+6,y(v))}}
+ if(op)for(const[v,col]of[[op.e,bl],...(MODES[mode].tps||[MODES[mode].tp]).map(q=>[op.e+op.s*q,up]),[op.X,dn]]){g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.fillStyle=col;g.fillRect(W,y(v)-10,P,20);g.fillStyle=cs.backgroundColor;g.fillText((v+off).toFixed(1),W+6,y(v))}}
 function beep(){if(!snd||!actx)return;for(let i=0;i<4;i++){const o=actx.createOscillator(),v=actx.createGain();o.frequency.value=880;v.gain.value=.25;o.connect(v).connect(actx.destination);o.start(actx.currentTime+i*.35);o.stop(actx.currentTime+i*.35+.2)}navigator.vibrate?.([200,100,200])}
 let wl=null;const awake=async()=>{try{if(snd&&!document.hidden)wl=await navigator.wakeLock?.request('screen');else{await wl?.release();wl=null}}catch{}};
 document.addEventListener('visibilitychange',()=>{awake();if(!document.hidden){actx?.resume();tick()}});
