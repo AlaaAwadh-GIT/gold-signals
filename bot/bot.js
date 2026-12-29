@@ -39,16 +39,16 @@ function step(raw, st, now) {
   if (st.open && (!open || open.t != st.open)) {
     const x = trades.find(q => q.t == st.open);
     if (x) {
-      const n = reached(raw, x, x.xt), total = TPS.reduce((q, y, i) => q + (i < n ? y : x.s * (x.x - x.e)), 0);
-      const head = { TP: "✅ TP4 تحقق. اكتملت كل الأهداف", SL: n ? `🛑 SL بعد تحقق TP${n}` : "❌ SL ضرب الوقف", time: "⏰ إغلاق نهاية الأسبوع" }[x.why];
-      msgs.push(`${head}\n${x.s > 0 ? "Buy" : "Sell"} ${f(x.e)} ← ${f(x.x)}\nالنتيجة قبل التكلفة: ${usd(total)} بلوت 0.04 مقسم على الأهداف الأربعة`);
+      const n = reached(raw, x, x.xt);
+      const head = { TP: "✅ TP4 تحقق. أغلقت الصفقة على الهدف", SL: n ? `🛑 SL بعد تحقق TP${n}` : "❌ SL ضرب الوقف", time: "⏰ إغلاق نهاية الأسبوع" }[x.why];
+      msgs.push(`${head}\n${x.s > 0 ? "Buy" : "Sell"} ${f(x.e)} ← ${f(x.x)}\nالنتيجة التقديرية: ${usd(x.p)} بلوت 0.01`);
     }
     st.open = null; st.hit = 0;
   }
   if (open && open.t != st.open) {
     const age = Math.max(0, Math.round((now - open.t) / 6e4)), ok = age <= 60 && Math.abs(price - open.e) <= 3;
     if (!first) msgs.push(ok
-      ? `${signal(open)}\n\nالسعر الآن ${f(price)}`
+      ? `${signal(open)}\n\nالسعر الآن ${f(price)}\nلوت 0.01، صفقة واحدة هدفها TP4`
       : `⚪ إشارة ${side(open.s)} فات وقت دخولها، لا تلحقها\nبدأت قبل ${age} دقيقة من ${f(open.e)}، والسعر الآن ${f(price)}`);
     st.open = open.t; st.hit = first || !ok ? TPS.length : 0; // follow targets only for a signal that could be taken
   }
