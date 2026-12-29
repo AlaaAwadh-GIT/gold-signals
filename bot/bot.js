@@ -2,6 +2,7 @@
 const fs = require("fs"), path = require("path");
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const { run, MODES, isOpen, HALF } = new Function(html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1] + ";return{run,MODES,isOpen,HALF}")();
+const TPS = [20, 30, 40, 50]; // $ from entry; TP4 is the app's target
 const M = MODES.D, HOUR = 36e5, DAY = 864e5;
 const API = "https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=30m&limit=1000";
 const f = x => x.toFixed(2), side = s => s > 0 ? "شراء" : "بيع";
@@ -21,30 +22,44 @@ async function prices() {
   return [...new Map(old.flat().map(row).concat(last).map(x => [x.t, x])).values()].sort((a, b) => a.t - b.t);
 }
 function replayStart(t) { const d = new Date(t - 63 * DAY); d.setUTCHours(0, 0, 0, 0); while (d.getUTCDay() != 1) d.setUTCDate(d.getUTCDate() + 1); return +d; }
-const levels = (o) => `الدخول: ${f(o.e)}\nالهدف: ${f(o.T)} (${M.tp}$ من سعر دخولك)\nالوقف: ${f(o.S)} (${M.sl}$ من سعر دخولك)`;
+const signal = o => `${o.s > 0 ? "🟢 Buy" : "🔴 Sell"} Now at price ${f(o.e)}\n\nSL ${f(o.S)}\n` + TPS.map((x, i) => `TP${i + 1} ${f(o.e + o.s * x)}`).join("\n");
+// How many targets were reached. On the bar that hit the stop, assume the stop came first.
+function reached(raw, o, end) {
+  if (o.why == "TP") return TPS.length;
+  let best = 0; for (const b of raw) if (b.t >= o.t && isOpen(b.t) && (end == null || b.t < end || (b.t == end && o.why == "time"))) best = Math.max(best, o.s > 0 ? b.h - o.e : o.e - b.l);
+  return TPS.filter(x => best >= x - 1e-9).length;
+}
 
 // Pure step: prices + previous state -> messages to send + new state.
 function step(raw, st, now) {
   const { trades, open } = run(raw, M, replayStart(raw.at(-1).t)), price = raw.at(-1).c, msgs = [], first = !st, d = new Date(now);
-  st = { open: null, warned: 0, day: "", fails: 0, ...st, };
+  st = { open: null, hit: 0, warned: 0, day: "", fails: 0, ...st, };
   if (st.fails >= 6) msgs.push("✅ عاد الاتصال بالأسعار.");
   st.fails = 0;
   if (st.open && (!open || open.t != st.open)) {
     const x = trades.find(q => q.t == st.open);
-    if (x) msgs.push(`${x.p > 0 ? "✅" : "❌"} أغلقت صفقة ${side(x.s)}: ${{ TP: "وصلت الهدف", SL: "وصلت الوقف", time: "إغلاق نهاية الأسبوع" }[x.why]}\nالدخول ${f(x.e)} والخروج ${f(x.x)}\nالنتيجة التقديرية: ${usd(x.p)} بلوت 0.01، و${usd(x.p * 10)} بلوت 0.1`);
-    st.open = null;
+    if (x) {
+      const n = reached(raw, x, x.xt), total = TPS.reduce((q, y, i) => q + (i < n ? y : x.s * (x.x - x.e)), 0);
+      const head = { TP: "✅ TP4 تحقق. اكتملت كل الأهداف", SL: n ? `🛑 SL بعد تحقق TP${n}` : "❌ SL ضرب الوقف", time: "⏰ إغلاق نهاية الأسبوع" }[x.why];
+      msgs.push(`${head}\n${x.s > 0 ? "Buy" : "Sell"} ${f(x.e)} ← ${f(x.x)}\nالنتيجة قبل التكلفة: ${usd(total)} بلوت 0.04 مقسم على الأهداف الأربعة`);
+    }
+    st.open = null; st.hit = 0;
   }
   if (open && open.t != st.open) {
     const age = Math.max(0, Math.round((now - open.t) / 6e4)), ok = age <= 60 && Math.abs(price - open.e) <= 3;
     if (!first) msgs.push(ok
-      ? `${open.s > 0 ? "🟢" : "🔴"} ادخل ${side(open.s)} ذهب الآن\n${levels(open)}\nالسعر الآن: ${f(price)}\nلوت 0.01: ربح ${M.tp}$ أو خسارة ${M.sl}$`
+      ? `${signal(open)}\n\nالسعر الآن ${f(price)}`
       : `⚪ إشارة ${side(open.s)} فات وقت دخولها، لا تلحقها\nبدأت قبل ${age} دقيقة من ${f(open.e)}، والسعر الآن ${f(price)}`);
-    st.open = open.t;
+    st.open = open.t; st.hit = first || !ok ? TPS.length : 0; // follow targets only for a signal that could be taken
+  }
+  if (open) {
+    const n = reached(raw, open);
+    if (n > st.hit) { msgs.push(`✅ TP${n} تحقق عند ${f(open.e + open.s * TPS[n - 1])}`); st.hit = n; }
   }
   if (open && d.getUTCDay() == 5 && d.getUTCHours() == 20 && st.warned != open.t) { msgs.push("⏰ أغلق صفقة الذهب المفتوحة الآن. السوق يقترب من إغلاق نهاية الأسبوع."); st.warned = open.t; }
   const status = open ? `صفقة ${side(open.s)} مفتوحة من ${f(open.e)}. إن لم تكن داخلها فلا تلحقها.` : "لا توجد صفقة، انتظر الإشارة.";
   const day = d.toISOString().slice(0, 10);
-  if (first) { msgs.push(`👋 تم ربط تنبيهات الذهب بنجاح.\nالوضع: الأفضل (هدف 500$ ووقف 400$ بلوت 0.1)\nالسعر الآن: ${f(price)}\n${status}`); st.day = day; }
+  if (first) { msgs.push(`👋 تم ربط تنبيهات الذهب بنجاح.\nالوضع: الأفضل (الوقف 40$ والأهداف 20 و30 و40 و50$)\nالسعر الآن: ${f(price)}\n${status}`); st.day = day; }
   else if (isOpen(now) && d.getUTCHours() >= 5 && st.day != day) { msgs.push(`☀️ البوت يعمل.\nالسعر الآن: ${f(price)}\n${status}`); st.day = day; }
   return { msgs, st };
 }
@@ -71,5 +86,5 @@ async function main() {
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(out.st));
   console.log("OK, messages sent: " + out.msgs.length);
 }
-module.exports = { step, prices, replayStart, run, M };
+module.exports = { step, TPS, prices, replayStart, run, M };
 if (require.main === module) main().catch(e => { console.log("::error::" + e.message); process.exit(1); });
